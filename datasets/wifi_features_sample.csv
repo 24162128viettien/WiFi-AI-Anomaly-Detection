@@ -1,0 +1,5 @@
+session_id,window_start,window_end,packet_count,auth_count,auth_failure_count,assoc_count,deauth_count,disassoc_count,eapol_count,handshake_incomplete,retry_rate,unique_mac_count,avg_rssi,avg_frame_length,packet_rate,label
+normal_001,0,5,1,0,0,0,0,0,0,0,0.0,1,-44.0,298.0,0.2,Normal
+normal_001,35,40,2,0,0,0,0,0,0,0,0.5,2,-47.0,211.0,0.4,Normal
+normal_001,50,55,12,2,0,1,0,0,4,0,0.0,4,-50.83,213.0,2.4,Normal
+normal_001,90,95,1,0,0,0,0,1,0,0,0.0,1,-50.0,50.0,0.2,Normal
