@@ -1,8 +1,10 @@
 from pathlib import Path
 
+from pandas.api.types import is_numeric_dtype
 import streamlit as st
 
-from anomaly_detector import compare_modes, read_features
+from anomaly_detector import UNKNOWN_BSSID, compare_modes, read_features
+from pcap_input import read_capture
 from rule_engine import RULES
 from train_model import train_model
 
@@ -17,7 +19,7 @@ def get_model():
 st.set_page_config(page_title="Giám sát xác thực Wi-Fi", layout="wide")
 st.title("Giám sát xác thực Wi-Fi")
 st.caption("Đề tài 19 · Mô hình huấn luyện bằng dữ liệu giả lập")
-uploaded = st.file_uploader("Tải CSV đặc trưng lên", type=["csv"])
+uploaded = st.file_uploader("Tải CSV, PCAP hoặc PCAPNG lên", type=["csv", "pcap", "pcapng"])
 if uploaded is None:
     st.caption("Đang hiển thị demo_upload.csv. Tải CSV lên để thay dữ liệu.")
 mode = st.radio("Chế độ phát hiện", ["AI", "Rule-based", "Hybrid"], horizontal=True)
@@ -29,14 +31,25 @@ with st.expander("Xem ngưỡng luật demo"):
     ])
 
 try:
-    features = read_features(uploaded if uploaded is not None else DEMO_FILE)
+    if uploaded is None:
+        features = read_features(DEMO_FILE)
+    elif Path(uploaded.name).suffix.lower() == ".csv":
+        features = read_features(uploaded)
+    else:
+        with st.spinner("Đang trích xuất đặc trưng Wi-Fi từ bản ghi…"):
+            features = read_capture(uploaded.getvalue(), uploaded.name)
     model = get_model()
     comparisons = compare_modes(model, features)
-except (ValueError, OSError) as error:
-    st.error(f"Không thể phân tích CSV. {error}")
+except (ValueError, OSError, RuntimeError) as error:
+    st.error(f"Không thể phân tích file. {error}")
     st.stop()
 
 results = comparisons[mode]
+relative_time = is_numeric_dtype(results["window_start"])
+if relative_time:
+    st.caption("Thời gian tính theo giây từ đầu bản ghi.")
+if results["bssid"].eq(UNKNOWN_BSSID).any():
+    st.warning("Một số cửa sổ chưa có BSSID. Kết quả của các cửa sổ này chỉ xác định được theo phiên.")
 alerts = results[results["prediction"].eq("Anomaly")]
 total, normal, anomaly = st.columns(3)
 total.metric("Tổng cửa sổ", len(results))
@@ -58,7 +71,8 @@ selected = st.selectbox(
     format_func=lambda key: " / ".join(key),
 )
 view = series[series["session_id"].eq(selected[0]) & series["bssid"].eq(selected[1])]
-st.line_chart(view.sort_values("window_start"), x="window_start", y=[
+st.line_chart(view.sort_values("window_start"), x="window_start",
+              x_label="Giây từ đầu bản ghi" if relative_time else "Thời điểm bắt đầu", y=[
     "anomaly_score", "Ngưỡng demo"
 ])
 
