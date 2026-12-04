@@ -1,0 +1,9 @@
+﻿session_id,window_start,bssid,anomaly_score,prediction,suspected_reason
+demo-01,2026-12-03 00:00:00+00:00,02:00:00:00:00:19,0.5592783312418012,Normal,
+demo-01,2026-12-03 00:00:05+00:00,02:00:00:00:00:19,0.5538971272663555,Normal,
+demo-01,2026-12-03 00:00:10+00:00,02:00:00:00:00:19,0.575523292757396,Normal,
+demo-01,2026-12-03 00:00:15+00:00,02:00:00:00:00:19,0.5415558404911458,Normal,
+demo-01,2026-12-03 00:00:20+00:00,02:00:00:00:00:19,0.5713446545747985,Normal,
+demo-01,2026-12-03 00:00:25+00:00,02:00:00:00:00:19,0.61292327754237,Anomaly,Điểm AI vượt ngưỡng · Nhiều frame xác thực (auth_count: 120 ≥ 20) · Nhiều yêu cầu liên kết (assoc_count: 65 ≥ 15) · Nhiều frame ngắt xác thực (deauth_count: 35 ≥ 10) · Nhiều phản hồi xác thực thất bại (auth_failure_count: 70 ≥ 5) · Nhiều lần bắt tay quan sát chưa hoàn tất (handshake_incomplete: 20 ≥ 5)
+demo-01,2026-12-03 00:00:30+00:00,02:00:00:00:00:19,0.5325251049977635,Normal,
+demo-01,2026-12-03 00:00:35+00:00,02:00:00:00:00:19,0.5424804929112618,Normal,
