@@ -1,2 +1,2 @@
-session_id,pcap_path,source,security_mode,purpose,label_status
-normal_001,captures/normal/normal_wpa2_sample.pcap,Wireshark,WPA2-Personal,integration,normal_sample
+session_id,pcap_path,source,security_mode,purpose,label_status,label,ground_truth_path
+normal_001,captures/normal/normal_wpa2_sample.pcap,Wireshark,WPA2-Personal,integration,normal_sample,Normal,
