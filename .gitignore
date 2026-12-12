@@ -221,3 +221,44 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AWID3 datasets and intermediate outputs
+datasets/awid/
+results/awid/
+
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Capture files
+*.pcap
+*.pcapng
+*.cap
+
+# Temporary files
+*.part
+*.swp
+*.zip
+
+# Local backups
+backups/
+
+# Intermediate datasets
+datasets/metadata/
+datasets/raw/
+datasets/processed/
+datasets/tests/
+datasets/packets.csv
+datasets/packets_v2.csv
+datasets/wifi_dataset_integration.csv
+datasets/wifi_features_chunk_test.csv
+datasets/wifi_features_v2.csv
+
+# Generated results
+results/
+
+# Superseded AWID3 scripts
+preprocessing/awid_clean_data_v1.py
+preprocessing/awid_csv_converter.py
+preprocessing/awid_csv_converter_v2.py

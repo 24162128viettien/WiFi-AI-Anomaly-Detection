@@ -1,13 +1,14 @@
 
 import argparse
+import csv
+import shutil
 import subprocess
-from io import StringIO
+import tempfile
+import time
 from pathlib import Path
 
-import pandas as pd
 
-
-FIELDS = {
+FIELD_MAP = {
     "frame.number": "frame_number",
     "frame.time_relative": "time",
     "frame.time_epoch": "timestamp",
@@ -22,71 +23,182 @@ FIELDS = {
     "wlan.fixed.reason_code": "reason_code",
     "eapol.type": "eapol_type",
     "wlan_rsna_eapol.keydes.msgnr": "eapol_message",
-    "radiotap.dbm_antsignal": "rssi",
+    "radiotap.dbm_antsignal": "rssi"
 }
 
 
-def parse_packets(pcap_path):
+def parse_pcap(pcap_path, output_path):
     pcap_path = Path(pcap_path)
+    output_path = Path(output_path)
 
     if not pcap_path.is_file():
-        raise FileNotFoundError(pcap_path)
+        raise FileNotFoundError(
+            f"PCAP file not found: {pcap_path}"
+        )
+
+    if pcap_path.resolve() == output_path.resolve():
+        raise ValueError(
+            "Input and output paths must be different"
+        )
+
+    if shutil.which("tshark") is None:
+        raise RuntimeError("TShark is not installed")
+
+    output_path.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
 
     command = [
         "tshark",
+        "-n",
+        "-l",
         "-r", str(pcap_path),
         "-Y", "wlan",
         "-T", "fields",
-        "-E", "header=y",
+        "-E", "header=n",
         "-E", "separator=,",
         "-E", "quote=d",
-        "-E", "occurrence=f",
+        "-E", "occurrence=f"
     ]
 
-    for field in FIELDS:
+    for field in FIELD_MAP:
         command.extend(["-e", field])
 
-    result = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        check=True
+    packet_count = 0
+    start_time = time.perf_counter()
+
+    print("===== WIFI PACKET PARSER V2 =====")
+    print("Mode: Streaming Processing")
+    print("Input:", pcap_path)
+    print("Output:", output_path)
+
+    print(
+        "Input size:",
+        round(pcap_path.stat().st_size / 1024**2, 2),
+        "MB"
     )
 
-    df = pd.read_csv(StringIO(result.stdout))
-    df = df.rename(columns=FIELDS)
+    temp_path = output_path.with_name(
+        output_path.name + ".part"
+    )
 
-    if df.empty:
-        raise ValueError("PCAP contains no IEEE 802.11 frames")
+    try:
+        with tempfile.TemporaryFile(
+            mode="w+t"
+        ) as error_log:
 
-    return df
+            with subprocess.Popen(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=error_log,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                bufsize=1
+            ) as process:
+
+                try:
+                    with open(
+                        temp_path,
+                        "w",
+                        newline="",
+                        encoding="utf-8"
+                    ) as output_file:
+
+                        writer = csv.writer(output_file)
+
+                        writer.writerow(
+                            FIELD_MAP.values()
+                        )
+
+                        reader = csv.reader(process.stdout)
+
+                        for row in reader:
+
+                            if not row:
+                                continue
+
+                            if len(row) != len(FIELD_MAP):
+                                raise ValueError(
+                                    "Unexpected number of fields "
+                                    f"at packet {packet_count + 1}"
+                                )
+
+                            writer.writerow(row)
+                            packet_count += 1
+
+                            if packet_count % 100000 == 0:
+                                elapsed = (
+                                    time.perf_counter()
+                                    - start_time
+                                )
+
+                                print(
+                                    f"[INFO] Processed "
+                                    f"{packet_count:,} packets "
+                                    f"in {elapsed:.2f}s",
+                                    flush=True
+                                )
+
+                    return_code = process.wait()
+
+                except BaseException:
+                    process.kill()
+                    process.wait()
+                    raise
+
+            if return_code != 0:
+                error_log.seek(0)
+                error_message = error_log.read()
+
+                raise RuntimeError(
+                    f"TShark failed:\n{error_message}"
+                )
+
+        if packet_count == 0:
+            raise ValueError(
+                "No IEEE 802.11 packets found"
+            )
+
+        temp_path.replace(output_path)
+
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+    elapsed = time.perf_counter() - start_time
+
+    print("\n===== PARSING RESULT =====")
+    print("Total packets:", packet_count)
+    print(f"Execution time: {elapsed:.2f} seconds")
+
+    print(
+        "Output size:",
+        round(output_path.stat().st_size / 1024**2, 4),
+        "MB"
+    )
+
+    print("[PASS] Packet extraction completed")
 
 
-def main():
+if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Extract Wi-Fi packets from PCAP"
+        description="Streaming Wi-Fi PCAP parser"
     )
 
-    parser.add_argument("pcap")
     parser.add_argument(
-        "-o", "--output",
-        default="datasets/packets.csv"
+        "pcap",
+        help="Input PCAP or PCAPNG file"
+    )
+
+    parser.add_argument(
+        "-o",
+        "--output",
+        required=True,
+        help="Output CSV file"
     )
 
     args = parser.parse_args()
 
-    df = parse_packets(args.pcap)
-
-    output = Path(args.output)
-    output.parent.mkdir(parents=True, exist_ok=True)
-
-    df.to_csv(output, index=False)
-
-    print("[OK] Packet parsing completed")
-    print(f"Total packets: {len(df)}")
-    print(f"Output: {output}")
-    print(df.head())
-
-
-if __name__ == "__main__":
-    main()
+    parse_pcap(args.pcap, args.output)
