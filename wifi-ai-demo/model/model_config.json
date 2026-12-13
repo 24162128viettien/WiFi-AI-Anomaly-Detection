@@ -1,0 +1,32 @@
+{
+  "feature_columns": [
+    "auth_count",
+    "assoc_count",
+    "deauth_count",
+    "disassoc_count",
+    "eapol_count",
+    "retry_rate",
+    "unique_mac_count",
+    "packet_rate"
+  ],
+  "threshold": 0.6256343342086762,
+  "score": "-score_samples",
+  "decision": "score > threshold",
+  "train_sessions": [
+    "awid_deauth"
+  ],
+  "validation_sessions": [
+    "awid_disas"
+  ],
+  "validation_ai": {
+    "tn": 82,
+    "fp": 1,
+    "fn": 13,
+    "tp": 24,
+    "precision": 0.96,
+    "recall": 0.6486486486486487,
+    "f1": 0.7741935483870968,
+    "fpr": 0.012048192771084338
+  },
+  "scikit_learn_version": "1.10.0"
+}
