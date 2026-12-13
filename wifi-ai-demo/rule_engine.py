@@ -13,14 +13,21 @@ RULES = (
 )
 
 
+def rule_fields(features):
+    return [field for field, _, _ in RULES if field in features]
+
+
 def evaluate_rules(features):
     """Mỗi dòng trả về các lý do nghi ngờ, hoặc chuỗi rỗng."""
-    fields = [field for field, _, _ in RULES]
+    fields = rule_fields(features)
+    active_rules = [rule for rule in RULES if rule[0] in fields]
+    if not fields:
+        return pd.Series("", index=features.index, dtype="string")
     reasons = []
     for values in features[fields].itertuples(index=False, name=None):
         matches = [
             f"{message} ({field}: {value:g} ≥ {threshold})"
-            for value, (field, threshold, message) in zip(values, RULES)
+            for value, (field, threshold, message) in zip(values, active_rules)
             if value >= threshold
         ]
         reasons.append(" · ".join(matches))

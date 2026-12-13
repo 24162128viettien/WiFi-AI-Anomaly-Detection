@@ -6,12 +6,12 @@ from tempfile import TemporaryDirectory
 
 import pandas as pd
 
-from anomaly_detector import validate_features
+from anomaly_detector import FEATURE_COLUMNS, validate_features
 from preprocessing.feature_extraction import extract_features
 from preprocessing.packet_parser import parse_pcap
 
 
-def read_capture(contents, filename):
+def read_capture(contents, filename, feature_columns=FEATURE_COLUMNS):
     if which("tshark") is None:
         raise ValueError("Terminal chưa tìm thấy tshark. Xem phần nhập PCAP trong README.")
 
@@ -23,4 +23,4 @@ def read_capture(contents, filename):
         parse_pcap(capture, packets)
         features = extract_features(pd.read_csv(packets), Path(filename).stem)
 
-    return validate_features(features)
+    return validate_features(features, feature_columns)

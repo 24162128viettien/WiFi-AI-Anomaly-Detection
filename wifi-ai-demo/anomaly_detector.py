@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from rule_engine import evaluate_rules
+from rule_engine import evaluate_rules, rule_fields
 
 KEY_COLUMNS = ["session_id", "window_start", "bssid"]
 UNKNOWN_BSSID = "Chưa có BSSID"
@@ -13,16 +13,16 @@ FEATURE_COLUMNS = [
 ]
 
 
-def read_features(source):
+def read_features(source, feature_columns=FEATURE_COLUMNS):
     data = pd.read_csv(source, encoding="utf-8-sig", dtype={
         "session_id": "string", "bssid": "string",
     })
-    return validate_features(data)
+    return validate_features(data, feature_columns)
 
 
-def validate_features(data):
+def validate_features(data, feature_columns=FEATURE_COLUMNS):
     data = data.copy()
-    required = ["session_id", "window_start", *FEATURE_COLUMNS]
+    required = ["session_id", "window_start", *feature_columns]
     missing = sorted(set(required) - set(data.columns))
     if missing:
         raise ValueError("Thiếu cột " + ", ".join(missing))
@@ -49,21 +49,23 @@ def validate_features(data):
         data["bssid"] = data["bssid"].fillna(UNKNOWN_BSSID)
     if data.duplicated(KEY_COLUMNS).any():
         raise ValueError("Có cửa sổ trùng session_id, window_start và bssid.")
-    for field in FEATURE_COLUMNS:
+    numeric_fields = dict.fromkeys([*feature_columns, *rule_fields(data)])
+    for field in numeric_fields:
         values = pd.to_numeric(data[field], errors="coerce")
         if not np.isfinite(values).all() or (values < 0).any():
             raise ValueError(f"Cột {field} cần chứa số hữu hạn và không âm.")
         data[field] = values
-    if (data["retry_rate"] > 1).any():
+    if "retry_rate" in data and (data["retry_rate"] > 1).any():
         raise ValueError("retry_rate phải nằm trong khoảng 0–1.")
     return data
 
 
-def predict(model, features):
+def predict(model, features, feature_columns=FEATURE_COLUMNS, threshold=None):
     result = features[KEY_COLUMNS].copy()
     # Đảo dấu để điểm cao hơn biểu thị bất thường hơn.
-    result["anomaly_score"] = -model.score_samples(features[FEATURE_COLUMNS])
-    threshold = -model.offset_
+    result["anomaly_score"] = -model.score_samples(features[list(feature_columns)])
+    if threshold is None:
+        threshold = -model.offset_
     is_anomaly = result["anomaly_score"] > threshold
     result["prediction"] = np.where(is_anomaly, "Anomaly", "Normal")
     result["suspected_reason"] = np.where(
@@ -72,8 +74,8 @@ def predict(model, features):
     return result
 
 
-def compare_modes(model, features):
-    ai = predict(model, features)
+def compare_modes(model, features, feature_columns=FEATURE_COLUMNS, threshold=None):
+    ai = predict(model, features, feature_columns, threshold)
     rule_reasons = evaluate_rules(features)
     rule_alert = rule_reasons.ne("")
     ai_alert = ai["prediction"].eq("Anomaly")
